@@ -1,0 +1,4 @@
+interface:
+  display_name: "Stop the Train"
+  short_description: "Gate every stage; let gates say Hold or Kill"
+  default_prompt: "Use $stop-the-train to write gate cards for this multi-stage work before the first stage starts."

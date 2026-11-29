@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "stop-the-train",
+  "description": "Gate cards written before the work, judges who did not do it, a planted defect for every machine gate, and Go, Hold, or Kill in an append-only log.",
+  "owner": {
+    "name": "Rob"
+  },
+  "plugins": [
+    {
+      "name": "stop-the-train",
+      "description": "Stage-and-gate control for multi-step agent work that ends in a send, publish, share, payment, deletion, or deploy.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

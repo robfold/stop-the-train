@@ -1,0 +1,182 @@
+"""Break the checker on purpose: every planted defect must produce its PROBLEM line."""
+from pathlib import Path
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL_DIR = ROOT / "skills" / "stop-the-train"
+CHECKER = SKILL_DIR / "scripts" / "check_line.py"
+LINE = json.loads((SKILL_DIR / "assets" / "line.example.json").read_text(encoding="utf-8"))
+ROWS = [
+    json.loads(text)
+    for text in (SKILL_DIR / "assets" / "transitions.example.jsonl").read_text(encoding="utf-8").splitlines()
+    if text.strip()
+]
+
+
+def run(line, rows=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        line_path = Path(tmp) / "line.json"
+        line_path.write_text(json.dumps(line), encoding="utf-8")
+        args = [sys.executable, str(CHECKER), str(line_path)]
+        if rows is not None:
+            log_path = Path(tmp) / "transitions.jsonl"
+            log_path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            args.append(str(log_path))
+        result = subprocess.run(args, capture_output=True, text=True)
+    return result.returncode, result.stdout
+
+
+def gate(line, gid):
+    return next(g for g in line["gates"] if g["id"] == gid)
+
+
+class CardChecksTest(unittest.TestCase):
+    def assertProblem(self, line, fragment, rows=None):
+        code, out = run(line, rows)
+        self.assertEqual(code, 1, out)
+        self.assertIn(fragment, out)
+
+    def test_example_cards_pass(self):
+        code, out = run(LINE)
+        self.assertEqual(code, 0, out)
+        self.assertIn("G1 -> review: open", out)
+
+    def test_gate_without_must_meet(self):
+        line = copy.deepcopy(LINE)
+        gate(line, "G1")["must"] = []
+        self.assertProblem(line, "gate G1: no must-meet criterion")
+
+    def test_gate_without_deliverables(self):
+        line = copy.deepcopy(LINE)
+        gate(line, "G1")["deliverables"] = []
+        self.assertProblem(line, "gate G1: no deliverables")
+
+    def test_doer_judges_own_stage(self):
+        line = copy.deepcopy(LINE)
+        gate(line, "G2")["judge"] = {"kind": "human", "who": "agent:reviewer"}
+        self.assertProblem(line, "the doer does not judge")
+
+    def test_outward_stage_needs_a_human(self):
+        line = copy.deepcopy(LINE)
+        g = gate(line, "G2")
+        g["judge"] = {"kind": "machine", "who": "script:preview-check"}
+        g["planted_defect"] = {"input": "x", "result": "hold"}
+        self.assertProblem(line, "is outward, so its judge must be human")
+
+    def test_human_gate_inside_needs_a_reason(self):
+        line = copy.deepcopy(LINE)
+        g = gate(line, "G1")
+        g["judge"] = {"kind": "human", "who": "person:editor"}
+        self.assertProblem(line, "needs a 'subjective' reason")
+        g["subjective"] = "tone of the notes is a judgement call"
+        code, out = run(line)
+        self.assertEqual(code, 0, out)
+
+    def test_machine_gate_never_broken(self):
+        line = copy.deepcopy(LINE)
+        del gate(line, "G1")["planted_defect"]
+        self.assertProblem(line, "not yet seen to stop a planted defect")
+
+    def test_planted_defect_that_passed(self):
+        line = copy.deepcopy(LINE)
+        gate(line, "G1")["planted_defect"]["result"] = "go"
+        self.assertProblem(line, "not yet seen to stop a planted defect")
+
+    def test_outward_stage_without_gate(self):
+        line = copy.deepcopy(LINE)
+        line["gates"] = [g for g in line["gates"] if g["id"] != "G2"]
+        self.assertProblem(line, "stage publish: outward stage has no gate")
+
+    def test_full_line_missing_a_gate(self):
+        line = copy.deepcopy(LINE)
+        line["gates"] = [g for g in line["gates"] if g["id"] != "G1"]
+        self.assertProblem(line, "full line needs a gate before every stage after the first")
+        line["size"] = "lite"
+        code, out = run(line)
+        self.assertEqual(code, 0, out)
+
+    def test_none_line_with_outward_stage(self):
+        line = copy.deepcopy(LINE)
+        line["size"] = "none"
+        line["gates"] = []
+        self.assertProblem(line, "outward stage on a line sized 'none'")
+
+    def test_two_gates_on_one_stage(self):
+        line = copy.deepcopy(LINE)
+        extra = copy.deepcopy(gate(line, "G1"))
+        extra["id"] = "G1b"
+        line["gates"].append(extra)
+        self.assertProblem(line, "stage review already has gate G1")
+
+
+class LogChecksTest(unittest.TestCase):
+    def assertProblem(self, rows, fragment, line=None):
+        code, out = run(line or LINE, rows)
+        self.assertEqual(code, 1, out)
+        self.assertIn(fragment, out)
+
+    def test_example_log_passes(self):
+        code, out = run(LINE, ROWS)
+        self.assertEqual(code, 0, out)
+        self.assertIn("G2 -> publish: go-with-conditions", out)
+
+    def test_hold_without_its_wait(self):
+        rows = copy.deepcopy(ROWS)
+        del rows[0]["recheck"]
+        self.assertProblem(rows, "hold without 'recheck'")
+
+    def test_go_without_evidence(self):
+        rows = copy.deepcopy(ROWS)
+        rows[1]["evidence"] = []
+        self.assertProblem(rows, "go without evidence")
+
+    def test_conditions_without_deadline(self):
+        rows = copy.deepcopy(ROWS)
+        del rows[2]["conditions"][0]["deadline"]
+        self.assertProblem(rows, "each with a task and a deadline")
+
+    def test_kill_without_reason(self):
+        rows = copy.deepcopy(ROWS[:1])
+        rows[0].update({"decision": "kill"})
+        self.assertProblem(rows, "kill without a reason")
+
+    def test_nothing_moves_after_kill(self):
+        rows = copy.deepcopy(ROWS)
+        rows[1] = {**rows[1], "decision": "kill", "reason": "the release was withdrawn"}
+        self.assertProblem(rows, "nothing moves after a Kill")
+
+    def test_gate_cannot_be_skipped(self):
+        rows = copy.deepcopy(ROWS)
+        rows[1]["decision"] = "hold"
+        rows[1].update({"waits_for": "x", "from": "y", "recheck": "z"})
+        self.assertProblem(rows, "G2 passed before G1 passed; gates cannot be skipped")
+
+    def test_wrong_judge(self):
+        rows = copy.deepcopy(ROWS)
+        rows[2]["judge"] = "agent:writer"
+        self.assertProblem(rows, "decided by 'agent:writer', but the card names 'person:maintainer'")
+
+    def test_log_is_append_only(self):
+        rows = copy.deepcopy(ROWS)
+        rows[1]["at"] = "2026-03-01T09:00:00Z"
+        self.assertProblem(rows, "the log is append-only")
+
+    def test_changed_card_must_run_again(self):
+        line = copy.deepcopy(LINE)
+        gate(line, "G2")["version"] = 2
+        self.assertProblem(ROWS, "card is now v2, last decided on v1; run the gate again", line=line)
+
+    def test_unknown_decision(self):
+        rows = copy.deepcopy(ROWS)
+        rows[1]["decision"] = "approved"
+        self.assertProblem(rows, "decision must be one of")
+
+
+if __name__ == "__main__":
+    unittest.main()

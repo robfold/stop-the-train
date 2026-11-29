@@ -1,0 +1,3 @@
+{"at": "2026-03-02T10:00:00Z", "gate": "G1", "card_version": 1, "decision": "hold", "judge": "script:check-release-notes", "evidence": ["out/g1-run1.txt"], "waits_for": "pull request 212 is missing from the draft", "from": "agent:writer", "recheck": "on the next draft"}
+{"at": "2026-03-02T10:40:00Z", "gate": "G1", "card_version": 1, "decision": "go", "judge": "script:check-release-notes", "evidence": ["out/g1-run2.txt"]}
+{"at": "2026-03-02T11:30:00Z", "gate": "G2", "card_version": 1, "decision": "go-with-conditions", "judge": "person:maintainer", "evidence": ["preview link", "out/g1-run2.txt"], "conditions": [{"task": "add the screenshot for the settings change", "deadline": "2026-03-03"}]}

@@ -1,0 +1,47 @@
+{
+  "work": "Publish the release notes for version 2.4 on the public changelog",
+  "size": "full",
+  "stages": [
+    { "id": "draft", "doer": "agent:writer" },
+    { "id": "review", "doer": "agent:reviewer" },
+    { "id": "publish", "doer": "agent:writer", "outward": true }
+  ],
+  "gates": [
+    {
+      "id": "G1",
+      "opens": "review",
+      "version": 1,
+      "judge": { "kind": "machine", "who": "script:check-release-notes" },
+      "deliverables": [
+        "notes/2.4.md",
+        "the list of pull requests merged since the 2.3 tag"
+      ],
+      "must": [
+        "every merged pull request in the list appears exactly once in notes/2.4.md",
+        "the version string in the notes equals the git tag",
+        "no pull request from another release is named"
+      ],
+      "should": ["each user-facing change has a screenshot"],
+      "planted_defect": {
+        "input": "a draft that names a pull request from release 2.3",
+        "result": "hold"
+      }
+    },
+    {
+      "id": "G2",
+      "opens": "publish",
+      "version": 1,
+      "judge": { "kind": "human", "who": "person:maintainer" },
+      "deliverables": [
+        "the rendered preview link",
+        "the diff against the 2.3 notes",
+        "the G1 check output"
+      ],
+      "must": [
+        "the maintainer has read the rendered preview",
+        "no unreleased feature is named"
+      ],
+      "should": []
+    }
+  ]
+}

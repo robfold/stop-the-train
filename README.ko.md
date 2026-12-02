@@ -78,6 +78,12 @@ $stop-the-train 매주 월요일 에이전트가 지난주 변경 기록으로 �
 
 Go는 권한을 더하지 않습니다. 보내기, 공개, 배포에는 지금 권한 규칙이 요구하는 승인이 그대로 필요합니다.
 
+## 시험
+
+```sh
+python3 -m unittest discover -s tests && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl
+```
+
 ## 출처
 
 규칙은 에이전트 일을 검토 단계에 흘리며 정했습니다. 대상은 구매 요청, 생성 문서, 스킬 공개, 설치였습니다. 그 규칙을 네 자료와 대조했습니다.

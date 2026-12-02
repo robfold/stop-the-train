@@ -78,6 +78,12 @@ The skill:
 
 A Go never adds authority: sends, publishes, and deploys still need whatever the active permission rules require.
 
+## Testing
+
+```sh
+python3 -m unittest discover -s tests && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl
+```
+
 ## Sources
 
 The rules come from running agent work through review steps (purchase requests, generated documents, skill releases, installs), checked against four sources:

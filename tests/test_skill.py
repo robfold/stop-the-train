@@ -40,12 +40,13 @@ def section(text, title):
 
 class StopTheTrainSkillTest(unittest.TestCase):
     def test_frontmatter_is_discoverable(self):
+        """Given the skill metadata, when Claude reads the description, then it can distinguish stage gates from single checks and team handoffs."""
         text = read(SKILL)
         front = re.match(r"^---\n(.*?)\n---", text, re.S)
         self.assertIsNotNone(front)
         self.assertRegex(front.group(1), r"(?m)^name: stop-the-train$")
         self.assertRegex(front.group(1), r"(?m)^description: \S.+Use when .+")
-        for phrase in ("Korean triggers", "스테이지게이트", "use solo-agent-guards", "use agent-team-protocol"):
+        for phrase in ("Korean triggers", "스테이지게이트", "verify its result directly", "name the sender and recipient"):
             self.assertIn(phrase, front.group(1))
         self.assertNotIn("TODO", text)
         try:

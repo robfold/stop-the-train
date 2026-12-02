@@ -46,7 +46,4 @@
 
 ## 함께 쓰는 스킬
 
-- [solo-agent-guards](https://github.com/robfold/solo-agent-guards): 테스트가 주장한 것을 실제로 잡는지, push가 실제로 올라갔는지 증명한다.
-- [agent-team-protocol](https://github.com/robfold/agent-team-protocol): 관문이 팀 사이에 있을 때, 이름 붙은 승인과 팀마다 하나인 창구를 정한다.
-- [agent-team-roles](https://github.com/robfold/agent-team-roles): 일하는 자리와 판정하는 자리를 나눈다.
 - [show-the-proof](https://github.com/robfold/show-the-proof): 관문의 증거를 싣는 PR 본문을 쓴다.

@@ -44,7 +44,4 @@ Not used: Robert G. Cooper's own books, which are not in the O'Reilly catalog, a
 
 ## Related skills
 
-- [solo-agent-guards](https://github.com/robfold/solo-agent-guards): prove that a test really catches what it claims, and that a push really landed.
-- [agent-team-protocol](https://github.com/robfold/agent-team-protocol): named approvals and one front door per team, when the gates sit between teams.
-- [agent-team-roles](https://github.com/robfold/agent-team-roles): give the doer and the judge different seats.
 - [show-the-proof](https://github.com/robfold/show-the-proof): the pull-request body that carries a gate's evidence.

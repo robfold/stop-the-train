@@ -1,6 +1,6 @@
 ---
 name: stop-the-train
-description: Put a gate before each stage of multi-step agent work, write every gate's deliverables, criteria, and judge before the work starts, and let each gate return Go, Hold, or Kill. Use when agent work runs through several stages before something leaves the machine (send, publish, share, grant, pay, delete, deploy), when one agent both does and approves its own work, when "done" or "90 percent" keeps passing reviews, or when the user says "stage-gate", "phase gate", "add gates", "go/kill", or "approval gates". Korean triggers "스테이지게이트", "단계 관문", "관문 넣어", "게이트 칸반", "중간 검수 넣어", "고 킬 판정". To prove one test or one push, use solo-agent-guards; to fix who messages whom across agent teams, use agent-team-protocol.
+description: Put a gate before each stage of multi-step agent work, write every gate's deliverables, criteria, and judge before the work starts, and let each gate return Go, Hold, or Kill. Use when agent work runs through several stages before something leaves the machine (send, publish, share, grant, pay, delete, deploy), when one agent both does and approves its own work, when "done" or "90 percent" keeps passing reviews, or when the user says "stage-gate", "phase gate", "add gates", "go/kill", or "approval gates". Korean triggers "스테이지게이트", "단계 관문", "관문 넣어", "게이트 칸반", "중간 검수 넣어", "고 킬 판정". For a single test or push, verify its result directly. For a handoff between teams, name the sender and recipient.
 ---
 
 # Stop the Train

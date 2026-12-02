@@ -1,5 +1,5 @@
 {
-  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "stop-the-train",
   "description": "Gate cards written before the work, judges who did not do it, a planted defect for every machine gate, and Go, Hold, or Kill in an append-only log.",
   "owner": {

@@ -1,0 +1,4 @@
+{"at": "2026-03-02T09:40:00Z", "gate": "G1", "card_version": 1, "decision": "go", "judge": "script:check-briefs", "evidence": ["out/g1-run1.txt"]}
+{"at": "2026-03-02T13:00:00Z", "gate": "G2", "card_version": 1, "decision": "hold", "judge": "script:check-commands", "evidence": ["out/g2-run1.txt"], "waits_for": "chapter 3 has two commands that were never run", "from": "agent:writer", "recheck": "2026-03-02T15:00:00Z"}
+{"at": "2026-03-02T14:50:00Z", "gate": "G2", "card_version": 1, "decision": "go", "judge": "script:check-commands", "evidence": ["out/g2-run2.txt"]}
+{"at": "2026-03-02T16:10:00Z", "gate": "G3", "card_version": 1, "decision": "go-with-conditions", "judge": "script:check-flags", "evidence": ["out/fact-check.txt"], "conditions": [{"task": "link chapter 2 to chapter 3", "deadline": "2026-03-03"}]}

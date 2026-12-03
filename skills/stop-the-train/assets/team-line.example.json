@@ -1,0 +1,78 @@
+{
+  "work": "Write and publish a three-chapter setup guide for the command-line tool, one chapter per writer",
+  "size": "full",
+  "owner": "agent:lead",
+  "patrol": "every 30 minutes while any gate is open",
+  "reports_to": "agent:program-lead",
+  "stages": [
+    {
+      "id": "outline", "doer": "agent:lead", "owner": "agent:lead",
+      "outcome": "three chapter briefs a writer can start from without asking the lead",
+      "output": ["guide/outline.md"], "state": "done"
+    },
+    {
+      "id": "draft", "doer": "agent:writer", "owner": "agent:lead",
+      "outcome": "three chapters that follow the briefs, every command copied from a real run",
+      "output": ["guide/ch1.md", "guide/ch2.md", "guide/ch3.md", "out/command-runs.txt"], "state": "done"
+    },
+    {
+      "id": "fact-check", "doer": "agent:checker", "owner": "agent:lead",
+      "outcome": "every command and flag in the chapters checked against the tool's --help output",
+      "output": ["out/fact-check.txt"], "state": "done"
+    },
+    {
+      "id": "merge", "doer": "agent:lead", "owner": "agent:lead",
+      "outcome": "one guide with a table of contents and working links",
+      "output": ["site/guide/index.html"], "state": "blocked",
+      "needs": "the screenshot for chapter 2 from agent:writer"
+    },
+    {
+      "id": "publish", "doer": "agent:lead", "owner": "agent:lead", "outward": true,
+      "outcome": "the guide live on the docs site", "state": "waiting"
+    }
+  ],
+  "gates": [
+    {
+      "id": "G1", "opens": "draft", "version": 1,
+      "judge": { "kind": "fields", "who": "script:check-briefs" },
+      "deliverables": ["guide/outline.md"],
+      "must": ["each of the three briefs names its audience, its commands, and its end state"],
+      "should": [],
+      "planted_defect": { "input": "a brief with no end state", "result": "hold" },
+      "eta": [{ "at": "2026-03-02T09:00:00Z", "by": "2026-03-02T10:00:00Z" }]
+    },
+    {
+      "id": "G2", "opens": "fact-check", "version": 1,
+      "judge": { "kind": "machine", "who": "script:check-commands" },
+      "deliverables": ["guide/ch1.md", "guide/ch2.md", "guide/ch3.md", "out/command-runs.txt"],
+      "must": ["every command block in the chapters appears in out/command-runs.txt with exit code 0"],
+      "should": [],
+      "planted_defect": { "input": "a chapter with a command that was never run", "result": "hold" },
+      "eta": [
+        { "at": "2026-03-02T10:00:00Z", "by": "2026-03-02T13:00:00Z" },
+        { "at": "2026-03-02T13:00:00Z", "by": "2026-03-02T15:00:00Z" }
+      ]
+    },
+    {
+      "id": "G3", "opens": "merge", "version": 1,
+      "judge": { "kind": "machine", "who": "script:check-flags" },
+      "deliverables": ["out/fact-check.txt"],
+      "must": ["every flag named in the chapters is listed in the tool's --help output"],
+      "should": ["each chapter links to the next"],
+      "planted_defect": { "input": "a chapter that names a removed flag", "result": "hold" },
+      "eta": [{ "at": "2026-03-02T15:30:00Z", "by": "2026-03-02T16:30:00Z" }]
+    },
+    {
+      "id": "G4", "opens": "publish", "version": 1,
+      "judge": { "kind": "human", "who": "person:docs-editor" },
+      "deliverables": ["the rendered preview link", "out/fact-check.txt"],
+      "must": ["the editor has read the rendered preview", "no unreleased feature is named"],
+      "should": [],
+      "eta": [
+        { "at": "2026-03-02T16:30:00Z", "by": "2026-03-03T10:00:00Z" },
+        { "at": "2026-03-03T10:00:00Z", "by": "2026-03-03T15:00:00Z" },
+        { "at": "2026-03-03T15:00:00Z", "by": "2026-03-04T10:00:00Z" }
+      ]
+    }
+  ]
+}

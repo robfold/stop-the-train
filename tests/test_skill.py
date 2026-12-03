@@ -13,6 +13,9 @@ GATE_CARD = REFS / "gate-card.md"
 GATEKEEPERS = REFS / "gatekeepers.md"
 DECISIONS = REFS / "decisions.md"
 SOURCES = REFS / "sources.md"
+TEAM = REFS / "team.md"
+TEAM_LINE = SKILL_DIR / "assets" / "team-line.example.json"
+TEAM_LOG = SKILL_DIR / "assets" / "team-transitions.example.jsonl"
 SOURCES_KO = REFS / "sources.ko.md"
 CHECKER = SKILL_DIR / "scripts" / "check_line.py"
 LINE = SKILL_DIR / "assets" / "line.example.json"
@@ -89,6 +92,9 @@ class StopTheTrainSkillTest(unittest.TestCase):
             "The stage moves only through this row.",
             "check_line.py",
             "what the line cost and what it changed",
+            "[team.md](references/team.md)",
+            "Past nine workers under one leader, split off a sub-team.",
+            "the ledger exists before the first stage is handed out",
         ):
             self.assertIn(phrase, text)
 
@@ -131,6 +137,28 @@ class StopTheTrainSkillTest(unittest.TestCase):
                 "## Break each gate once",
                 "the gate is dead",
                 "as the receiver or signed out",
+            ),
+            TEAM: (
+                "## Size",
+                "More than nine workers under one leader",
+                "## Three roles",
+                "only through the deliverables that passed the gate in front of its stage",
+                "never both doer and judge for the same gate",
+                "## The ledger",
+                "**First act of a new team.**",
+                "**A team that forms mid-work writes it on the spot.**",
+                "Do not backdate rows.",
+                "## Stage status",
+                "`outcome`", "`output`", "`state`", "`needs`",
+                "## Patrol",
+                "hold past its recheck",
+                "past its eta",
+                "Sends one line up",
+                "It does not do stages or judge gates.",
+                "## Forecasts",
+                "moved later twice in a row",
+                "## Teams of teams",
+                "It does not write the team's cards or judge its gates.",
             ),
             DECISIONS: (
                 "## The two questions",
@@ -211,6 +239,17 @@ class StopTheTrainSkillTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("OK: 2 gates, 3 decisions", result.stdout)
 
+    def test_team_example_passes_the_checker(self):
+        import subprocess
+        import sys
+
+        result = subprocess.run(
+            [sys.executable, str(CHECKER), str(TEAM_LINE), str(TEAM_LOG), "--now", "2026-03-03T16:00:00Z"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("OK: 4 gates, 4 decisions", result.stdout)
+
     def test_ui_metadata_invokes_the_skill(self):
         text = read(OPENAI_YAML)
         self.assertIn('display_name: "Stop the Train"', text)
@@ -218,18 +257,20 @@ class StopTheTrainSkillTest(unittest.TestCase):
 
     def test_skill_stays_small(self):
         words = re.findall(r"\S+", read(SKILL))
-        self.assertLessEqual(len(words), 1100)
+        self.assertLessEqual(len(words), 1160)
 
 
 class PublicSurfaceTest(unittest.TestCase):
     def test_public_files_exist(self):
-        for path in (README, README_KO, LICENSE, PLUGIN, MARKETPLACE, SKILL_KO, SOURCES_KO, CHECKER):
+        for path in (README, README_KO, LICENSE, PLUGIN, MARKETPLACE, SKILL_KO, SOURCES_KO, CHECKER, TEAM, TEAM_LINE, TEAM_LOG):
             self.assertTrue(path.is_file(), path)
 
     def test_readmes_share_the_promise_and_install_paths(self):
         english, korean = read(README), read(README_KO)
         self.assertIn("Put a gate before every stage of agent work", english)
         self.assertIn("에이전트 일의 단계마다 앞에 관문을 둡니다", korean)
+        self.assertIn("## Teams", english)
+        self.assertIn("## 팀 모드", korean)
         for text in (english, korean):
             for phrase in (
                 "/plugin marketplace add robfold/stop-the-train",
@@ -244,13 +285,16 @@ class PublicSurfaceTest(unittest.TestCase):
                 "Continuous Delivery",
                 "Johanna Rothman",
                 "Stage-Gate®",
+                "references/team.md",
+                "team-line.example.json",
+                "--now",
             ):
                 self.assertIn(phrase, text)
 
     def test_plugin_manifests_name_this_repo(self):
         plugin = json.loads(read(PLUGIN))
         self.assertEqual(plugin["name"], "stop-the-train")
-        self.assertEqual(plugin["version"], "0.1.0")
+        self.assertEqual(plugin["version"], "0.2.0")
         self.assertEqual(plugin["license"], "MIT")
         self.assertEqual(plugin["repository"], "https://github.com/robfold/stop-the-train")
         market = json.loads(read(MARKETPLACE))

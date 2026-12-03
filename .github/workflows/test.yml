@@ -18,4 +18,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m unittest discover -s tests && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl
+      - run: python3 -m unittest discover -s tests && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/team-line.example.json skills/stop-the-train/assets/team-transitions.example.jsonl

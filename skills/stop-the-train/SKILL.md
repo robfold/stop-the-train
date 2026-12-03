@@ -1,6 +1,6 @@
 ---
 name: stop-the-train
-description: Put a gate before each stage of multi-step agent work, write every gate's deliverables, criteria, and judge before the work starts, and let each gate return Go, Hold, or Kill. Use when agent work runs through several stages before something leaves the machine (send, publish, share, grant, pay, delete, deploy), when one agent both does and approves its own work, when "done" or "90 percent" keeps passing reviews, or when the user says "stage-gate", "phase gate", "add gates", "go/kill", or "approval gates". Korean triggers "스테이지게이트", "단계 관문", "관문 넣어", "게이트 칸반", "중간 검수 넣어", "고 킬 판정". For a single test or push, verify its result directly. For a handoff between teams, name the sender and recipient.
+description: Put a gate before each stage of multi-step agent work, write every gate's deliverables, criteria, and judge before the work starts, and let each gate return Go, Hold, or Kill. Use when agent work runs through several stages before something leaves the machine (send, publish, share, grant, pay, delete, deploy), when one agent both does and approves its own work, when several agents share one line and keep losing it between turns, when "done" or "90 percent" keeps passing reviews, or when the user says "stage-gate", "phase gate", "add gates", "go/kill", or "approval gates". Korean triggers "스테이지게이트", "단계 관문", "팀 대장", "관문 넣어", "게이트 칸반", "중간 검수 넣어", "고 킬 판정". For a single test or push, verify its result directly. For a handoff between teams, name the sender and recipient.
 ---
 
 # Stop the Train
@@ -17,7 +17,7 @@ Agent work without gates fails in three ways:
 
 ### 1. Size the line
 
-List the stages from the request to the last outward step: send, publish, share, grant, pay, delete, or deploy. One reversible step needs no gates; do it and check it. Use the **lite** line, one gate before each outward step, for small routine work. Use the **full** line, a gate before every stage after the first, for new, costly, or irreversible work. Gate: a written stage list with its size, or a recorded reason this work needs no gates.
+List the stages from the request to the last outward step: send, publish, share, grant, pay, delete, or deploy. One reversible step needs no gates; do it and check it. Use the **lite** line, one gate before each outward step, for small routine work. Use the **full** line, a gate before every stage after the first, for new, costly, or irreversible work. When two or more agents share the line, or it outlives one session, run it as a team: read [team.md](references/team.md) for the roles, the ledger, and the patrol. Past nine workers under one leader, split off a sub-team. Gate: a written stage list with its size, or a recorded reason this work needs no gates; for a team, the ledger exists before the first stage is handed out.
 
 ### 2. Write the gate cards first
 

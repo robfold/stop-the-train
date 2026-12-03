@@ -29,6 +29,7 @@ size the line: none / lite / full
 | [gate-card.md](skills/stop-the-train/references/gate-card.md) | Where gates stand, what a card holds, must-meet and should-meet, criteria a machine can check, versions, sizing |
 | [gatekeepers.md](skills/stop-the-train/references/gatekeepers.md) | The three kinds of gate, who may judge, human gates, breaking each gate once |
 | [decisions.md](skills/stop-the-train/references/decisions.md) | The two questions, the four outcomes, the transition log, traps at the gate, Kill, stopping the line, measuring |
+| [team.md](skills/stop-the-train/references/team.md) | Running a line as a team: roles, the ledger, stage status, the patrol, forecasts, teams of teams |
 | [sources.md](skills/stop-the-train/references/sources.md) | Which rules came from something that happened, which were set in advance, and the sections read |
 
 [check_line.py](skills/stop-the-train/scripts/check_line.py) checks a line's gate cards and its append-only decision log, using only the Python standard library:
@@ -78,10 +79,30 @@ The skill:
 
 A Go never adds authority: sends, publishes, and deploys still need whatever the active permission rules require.
 
+## Teams
+
+When two or more agents share a line, or the line outlives one session, run it as a team ([team.md](skills/stop-the-train/references/team.md)):
+
+- **Three roles.** A leader splits the work, writes the cards, and merges. Each worker does one stage and gets its context only through the deliverables the gate in front of it passed. A judge is never the doer.
+- **A ledger first.** The team's folder holds `line.json` and `transitions.jsonl`. A new team writes them before any stage is handed out; a team that forms mid-work writes them on the spot.
+- **A patrol.** A scheduler wakes the ledger owner at a fixed interval. The owner runs the checker, clears holds past their recheck, and sends one line up. Agents that work in turns stop forgetting the line when the turn ends.
+- **Stage status and forecasts.** Each stage carries `outcome`, `output`, `state`, and `needs`. Each gate keeps its forecasts in `eta`, and the checker compares them with when the decision came.
+- **Teams of teams.** The leader above reads a sub-team's ledger and does not judge its gates. Past nine workers under one leader, split off a sub-team.
+
+The checker prints `WARN` lines for the patrol: a Hold past its recheck, a gate past its forecast, a forecast that keeps moving later. `--now` sets the time it compares with:
+
+```
+python3 skills/stop-the-train/scripts/check_line.py \
+  skills/stop-the-train/assets/team-line.example.json \
+  skills/stop-the-train/assets/team-transitions.example.jsonl --now 2026-03-03T16:00:00Z
+```
+
 ## Testing
 
 ```sh
-python3 -m unittest discover -s tests && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl
+python3 -m unittest discover -s tests \
+  && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl \
+  && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/team-line.example.json skills/stop-the-train/assets/team-transitions.example.jsonl
 ```
 
 ## Sources

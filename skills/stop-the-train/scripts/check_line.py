@@ -4,11 +4,15 @@ append-only decision log in TRANSITIONS.jsonl.
 
     python3 check_line.py LINE.json                 # cards only, before work starts
     python3 check_line.py LINE.json TRANSITIONS.jsonl
+    python3 check_line.py LINE.json TRANSITIONS.jsonl --now 2026-03-02T12:00:00Z
 
 Prints one PROBLEM line per broken rule and exits 1, or prints OK and the
-state of every gate and exits 0. Standard library only.
+state of every gate and exits 0. WARN lines (a Hold past its recheck, a gate
+past its forecast, a forecast that keeps moving later) are for the patrol and
+do not change the exit code. --now sets the time the warnings compare with;
+it defaults to the current time. Standard library only.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import sys
 
@@ -16,13 +20,32 @@ JUDGE_KINDS = ("fields", "machine", "human")
 DECISIONS = ("go", "go-with-conditions", "hold", "kill")
 PASSING = ("go", "go-with-conditions")
 SIZES = ("none", "lite", "full")
+STATES = ("waiting", "working", "blocked", "done")
 
 
 def parse_time(value):
     try:
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        when = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def forecasts(gate):
+    """The gate's eta list as (made, expected) times, or None when it is malformed."""
+    eta = gate.get("eta")
+    if eta is None:
+        return []
+    if not isinstance(eta, list):
+        return None
+    out = []
+    for item in eta:
+        made = parse_time((item or {}).get("at")) if isinstance(item, dict) else None
+        expected = parse_time(item.get("by")) if made else None
+        if not expected:
+            return None
+        out.append((made, expected))
+    return out
 
 
 def check_cards(line):
@@ -34,6 +57,9 @@ def check_cards(line):
     if not stages:
         problems.append("line: no stages")
         return problems
+    if line.get("patrol") and not line.get("owner"):
+        problems.append("line: a patrol needs an 'owner' who keeps the ledger")
+    above = line.get("reports_to")
     index = {}
     for n, stage in enumerate(stages):
         sid = stage.get("id")
@@ -42,6 +68,11 @@ def check_cards(line):
             continue
         if not stage.get("doer"):
             problems.append(f"stage {sid}: no doer")
+        state = stage.get("state")
+        if state is not None and state not in STATES:
+            problems.append(f"stage {sid}: state must be one of {', '.join(STATES)}")
+        if state == "blocked" and not stage.get("needs"):
+            problems.append(f"stage {sid}: blocked without 'needs'; say what is missing and who supplies it")
         index[sid] = n
 
     gates = line.get("gates") or []
@@ -73,6 +104,13 @@ def check_cards(line):
             problems.append(
                 f"{where}: judge {who} also did stage {stages[position - 1]['id']}; the doer does not judge"
             )
+        if above and who == above and kind != "human":
+            problems.append(f"{where}: judged by {who}, the leader this line reports to; it reads the line, it does not judge it")
+        made = forecasts(gate)
+        if made is None:
+            problems.append(f"{where}: eta must be a list of forecasts, each with ISO 8601 'at' and 'by'")
+        elif any(b[0] < a[0] for a, b in zip(made, made[1:])):
+            problems.append(f"{where}: eta forecasts out of order; forecasts are only appended")
         outward = bool(stages[position].get("outward"))
         if outward and kind != "human":
             problems.append(f"{where}: stage {target} is outward, so its judge must be human")
@@ -162,30 +200,78 @@ def check_log(line, rows):
     return problems, latest
 
 
+def warnings(line, latest, now):
+    found = []
+    for gate in line.get("gates") or []:
+        gid = gate.get("id")
+        row = latest.get(gid) or {}
+        decision = row.get("decision")
+        if decision == "hold":
+            recheck = parse_time(row.get("recheck"))
+            if recheck and recheck < now:
+                found.append(f"gate {gid}: hold past its recheck ({row['recheck']}); run the gate again or write a new Hold")
+        if decision in PASSING or decision == "kill":
+            continue
+        made = forecasts(gate) or []
+        if made and made[-1][1] < now:
+            found.append(f"gate {gid}: past its eta ({made[-1][1].isoformat()}); ask for the thing, then add a forecast")
+        later = 0
+        for a, b in zip(made, made[1:]):
+            later = later + 1 if b[1] > a[1] else 0
+        if later >= 2:
+            found.append(f"gate {gid}: forecast moved later {later} times in a row; the creeping forecast")
+    return found
+
+
+def eta_note(gate, row):
+    made = forecasts(gate) or []
+    decided = parse_time(row.get("at")) if row else None
+    if not made or not decided or row.get("decision") not in PASSING:
+        return ""
+    late = (decided - made[-1][1]).total_seconds() / 3600
+    return (f", eta first {made[0][1].isoformat()} last {made[-1][1].isoformat()}"
+            f" ({len(made)} forecast{'s' if len(made) > 1 else ''}), decided {decided.isoformat()} ({late:+.1f} h)")
+
+
 def main(argv):
-    if len(argv) not in (2, 3):
+    args = list(argv[1:])
+    now = datetime.now(timezone.utc)
+    if "--now" in args:
+        at = args.index("--now")
+        now = parse_time(args[at + 1]) if at + 1 < len(args) else None
+        del args[at:at + 2]
+        if now is None:
+            print("--now needs an ISO 8601 time")
+            return 2
+    if len(args) not in (1, 2):
         print(__doc__.strip())
         return 2
-    with open(argv[1], encoding="utf-8") as handle:
+    with open(args[0], encoding="utf-8") as handle:
         line = json.load(handle)
     rows = []
-    if len(argv) == 3:
-        with open(argv[2], encoding="utf-8") as handle:
+    if len(args) == 2:
+        with open(args[1], encoding="utf-8") as handle:
             rows = [json.loads(text) for text in handle if text.strip()]
     problems = check_cards(line)
     latest = {}
     if rows:
         log_problems, latest = check_log(line, rows)
         problems += log_problems
+    notes = warnings(line, latest, now)
     if problems:
         for problem in problems:
             print(f"PROBLEM: {problem}")
+        for note in notes:
+            print(f"WARN: {note}")
         return 1
     print(f"OK: {len(line.get('gates') or [])} gates, {len(rows)} decisions")
     for gate in line.get("gates") or []:
         row = latest.get(gate["id"])
         state = row["decision"] if row else "open"
-        print(f"  {gate['id']} -> {gate['opens']}: {state} (card v{gate['version']}, judge {gate['judge']['who']})")
+        print(f"  {gate['id']} -> {gate['opens']}: {state} (card v{gate['version']}, judge {gate['judge']['who']}"
+              f"{eta_note(gate, row)})")
+    for note in notes:
+        print(f"WARN: {note}")
     return 0
 
 

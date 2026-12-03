@@ -178,5 +178,107 @@ class LogChecksTest(unittest.TestCase):
         self.assertProblem(rows, "decision must be one of")
 
 
+TEAM_LINE = json.loads((SKILL_DIR / "assets" / "team-line.example.json").read_text(encoding="utf-8"))
+TEAM_ROWS = [
+    json.loads(text)
+    for text in (SKILL_DIR / "assets" / "team-transitions.example.jsonl").read_text(encoding="utf-8").splitlines()
+    if text.strip()
+]
+
+
+def run_at(line, rows, now):
+    with tempfile.TemporaryDirectory() as tmp:
+        line_path = Path(tmp) / "line.json"
+        line_path.write_text(json.dumps(line), encoding="utf-8")
+        log_path = Path(tmp) / "transitions.jsonl"
+        log_path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(CHECKER), str(line_path), str(log_path), "--now", now],
+            capture_output=True, text=True,
+        )
+    return result.returncode, result.stdout
+
+
+def stage(line, sid):
+    return next(s for s in line["stages"] if s["id"] == sid)
+
+
+class TeamChecksTest(unittest.TestCase):
+    """Team mode: the ledger's status fields, forecasts, the patrol's warnings, and the leader above."""
+
+    def assertProblem(self, line, fragment, rows=None):
+        code, out = run_at(line, TEAM_ROWS if rows is None else rows, "2026-03-03T16:00:00Z")
+        self.assertEqual(code, 1, out)
+        self.assertIn(fragment, out)
+
+    def test_example_team_line_passes(self):
+        code, out = run_at(TEAM_LINE, TEAM_ROWS, "2026-03-03T16:00:00Z")
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK: 4 gates, 4 decisions", out)
+        self.assertIn("G4 -> publish: open", out)
+        self.assertIn("eta first 2026-03-02T13:00:00+00:00 last 2026-03-02T15:00:00+00:00 (2 forecasts)", out)
+
+    def test_unknown_stage_state(self):
+        line = copy.deepcopy(TEAM_LINE)
+        stage(line, "merge")["state"] = "almost done"
+        self.assertProblem(line, "stage merge: state must be one of")
+
+    def test_blocked_without_needs(self):
+        line = copy.deepcopy(TEAM_LINE)
+        del stage(line, "merge")["needs"]
+        self.assertProblem(line, "stage merge: blocked without 'needs'")
+
+    def test_patrol_without_owner(self):
+        line = copy.deepcopy(TEAM_LINE)
+        del line["owner"]
+        self.assertProblem(line, "a patrol needs an 'owner'")
+
+    def test_leader_above_does_not_judge(self):
+        line = copy.deepcopy(TEAM_LINE)
+        gate(line, "G2")["judge"]["who"] = "agent:program-lead"
+        rows = copy.deepcopy(TEAM_ROWS)
+        for row in rows:
+            if row["gate"] == "G2":
+                row["judge"] = "agent:program-lead"
+        self.assertProblem(line, "the leader this line reports to; it reads the line, it does not judge it", rows)
+
+    def test_malformed_eta(self):
+        line = copy.deepcopy(TEAM_LINE)
+        gate(line, "G4")["eta"] = "tomorrow"
+        self.assertProblem(line, "gate G4: eta must be a list of forecasts")
+
+    def test_eta_out_of_order(self):
+        line = copy.deepcopy(TEAM_LINE)
+        gate(line, "G4")["eta"].reverse()
+        self.assertProblem(line, "gate G4: eta forecasts out of order")
+
+    def test_creeping_forecast_warns(self):
+        code, out = run_at(TEAM_LINE, TEAM_ROWS, "2026-03-03T16:00:00Z")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN: gate G4: forecast moved later 2 times in a row; the creeping forecast", out)
+
+    def test_past_eta_warns(self):
+        code, out = run_at(TEAM_LINE, TEAM_ROWS, "2026-03-05T09:00:00Z")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN: gate G4: past its eta", out)
+
+    def test_hold_past_recheck_warns(self):
+        rows = TEAM_ROWS[:2]
+        code, out = run_at(TEAM_LINE, rows, "2026-03-02T15:30:00Z")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN: gate G2: hold past its recheck (2026-03-02T15:00:00Z)", out)
+
+    def test_hold_before_recheck_is_quiet(self):
+        rows = TEAM_ROWS[:2]
+        code, out = run_at(TEAM_LINE, rows, "2026-03-02T14:00:00Z")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("hold past its recheck", out)
+
+    def test_now_needs_a_time(self):
+        code, out = run_at(TEAM_LINE, TEAM_ROWS, "soon")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--now needs an ISO 8601 time", out)
+
+
 if __name__ == "__main__":
     unittest.main()

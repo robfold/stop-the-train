@@ -15,6 +15,8 @@ Some rules came from something that happened:
 | A gate that can only say Go is a station | Before a batch of skills went public, the leak check found private names that a helper agent had written into the tests. The check stopped the push, and the names were removed first. |
 | Never route around a closed gate | A content guard refused an agent's attempt to link a skill into another account's folder. The agent did not look for another way in; the owner read the change and made the link by hand. |
 | People decide outward steps, as themselves | The first design of a purchase board put a person at every gate. The owner moved the routine gates to machine checks, so people see only the rows that do not match and decide the steps that spend money. |
+| The ledger comes first, and a patrol reads it ([team.md](team.md)) | Several agent teams worked without a written line or gates. Each agent started a stage, ended its turn, and lost the work; the owner's complaint was that they "start and forget, start and forget". Nothing outside the conversation said what was open. |
+| Past nine workers, split off a sub-team ([team.md](team.md)) | Leaders with more direct workers than they could read in one pass lost track of some of them. Moving workers to another team broke their context; a middle lead inside the same team kept it. |
 
 The others were set in advance, for a stated reason:
 
@@ -28,6 +30,9 @@ The others were set in advance, for a stated reason:
 | Compare values, not presence ([gate-card.md](gate-card.md)) | "The field exists" and "the counts match" pass work whose values are wrong. |
 | Check as the receiver ([gatekeepers.md](gatekeepers.md)) | An owner or admin account sees what the receiver cannot, so it passes gates the receiver would fail. |
 | Measure after the last gate ([decisions.md](decisions.md)) | A line that is never measured keeps its first, untested gates. |
+| A worker gets context only through the gate's deliverables ([team.md](team.md)) | What the gate checked is the only context anyone vouched for. A worker that reads the leader's conversation picks up decisions no gate looked at. |
+| The leader above reads, it does not judge ([team.md](team.md)) | A judge above the team is the first Go-giver again, and the furthest from the deliverables. |
+| Forecasts are kept and compared with actual ([team.md](team.md)) | A forecast that is overwritten cannot show that it creeps (see Reading, Schmidt). |
 
 ## Reading
 

@@ -29,6 +29,7 @@
 | [gate-card.md](skills/stop-the-train/references/gate-card.md) | 관문의 자리, 카드의 칸, 반드시 넘을 기준과 넘으면 좋은 기준, 기계로 확인할 기준, 판, 줄의 크기 |
 | [gatekeepers.md](skills/stop-the-train/references/gatekeepers.md) | 관문 세 종류, 판정할 수 있는 쪽, 사람 관문, 관문을 한 번 깨기 |
 | [decisions.md](skills/stop-the-train/references/decisions.md) | 두 질문, 판정 넷, 전이 기록, 관문의 함정, Kill, 줄 멈추기, 재기 |
+| [team.md](skills/stop-the-train/references/team.md) | 팀으로 줄 돌리기: 역할, 대장, 단계 상태, 순찰, 예측, 팀 위의 팀 |
 | [sources.md](skills/stop-the-train/references/sources.md) | 일어난 일에서 나온 규칙, 미리 정한 규칙, 읽은 절 |
 
 [check_line.py](skills/stop-the-train/scripts/check_line.py)는 줄의 관문 카드와 덧붙이기만 하는 판정 기록을 검사합니다. Python 표준 라이브러리만 씁니다.
@@ -78,10 +79,30 @@ $stop-the-train 매주 월요일 에이전트가 지난주 변경 기록으로 �
 
 Go는 권한을 더하지 않습니다. 보내기, 공개, 배포에는 지금 권한 규칙이 요구하는 승인이 그대로 필요합니다.
 
+## 팀 모드
+
+에이전트 둘 이상이 한 줄을 나눠 하거나 줄이 한 세션보다 오래가면 팀으로 돌립니다([team.md](skills/stop-the-train/references/team.md)).
+
+- **역할은 셋입니다.** 리더는 일을 나누고 카드를 쓰고 합칩니다. 작업자는 단계 하나만 하고, 그 앞 관문을 통과한 산출물로만 맥락을 받습니다. 판정자는 일한 쪽이 아닙니다.
+- **대장이 먼저입니다.** 팀 폴더에 `line.json`과 `transitions.jsonl`을 둡니다. 새 팀은 단계를 나눠 주기 전에 만들고, 일 도중 생긴 팀은 그 자리에서 만듭니다.
+- **순찰합니다.** 스케줄러가 정한 주기로 대장 주인을 깨웁니다. 주인은 검사기를 돌리고, 다시 볼 때가 지난 Hold를 처리하고, 위로 한 줄을 올립니다. 턴이 끝나면 줄을 잊던 에이전트가 더는 잊지 않습니다.
+- **단계 상태와 예측을 적습니다.** 단계마다 `outcome`, `output`, `state`, `needs`를 둡니다. 관문마다 `eta`에 예측을 쌓고, 검사기가 실제 판정 시각과 견줍니다.
+- **팀 위의 팀이 있습니다.** 위 리더는 하위 팀 대장을 읽기만 하고 그 관문을 판정하지 않습니다. 리더 한 명 아래 작업자가 아홉을 넘으면 하위 팀을 떼어 냅니다.
+
+검사기는 순찰용 `WARN` 줄을 냅니다. 다시 볼 때가 지난 Hold, 예측을 넘긴 관문, 자꾸 뒤로 밀리는 예측입니다. `--now`로 견줄 시각을 정합니다.
+
+```
+python3 skills/stop-the-train/scripts/check_line.py \
+  skills/stop-the-train/assets/team-line.example.json \
+  skills/stop-the-train/assets/team-transitions.example.jsonl --now 2026-03-03T16:00:00Z
+```
+
 ## 시험
 
 ```sh
-python3 -m unittest discover -s tests && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl
+python3 -m unittest discover -s tests \
+  && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/line.example.json skills/stop-the-train/assets/transitions.example.jsonl \
+  && python3 skills/stop-the-train/scripts/check_line.py skills/stop-the-train/assets/team-line.example.json skills/stop-the-train/assets/team-transitions.example.jsonl
 ```
 
 ## 출처

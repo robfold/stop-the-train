@@ -1,6 +1,6 @@
 {
   "name": "stop-the-train",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Put a gate before every stage of agent work, write the bar before the work, and let each gate say Hold or Kill as readily as Go.",
   "author": {
     "name": "Rob"

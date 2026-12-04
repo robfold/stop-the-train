@@ -151,6 +151,10 @@ class StopTheTrainSkillTest(unittest.TestCase):
                 "## Stage status",
                 "`outcome`", "`output`", "`state`", "`needs`",
                 "## Patrol",
+                "a cheap check first and a wake second",
+                "--wake patrol-state.json",
+                "Wake the ledger owner only on a nonzero exit",
+                "is a fallback for a harness that cannot run a script. It is not the default",
                 "hold past its recheck",
                 "past its eta",
                 "Sends one line up",
@@ -294,7 +298,7 @@ class PublicSurfaceTest(unittest.TestCase):
     def test_plugin_manifests_name_this_repo(self):
         plugin = json.loads(read(PLUGIN))
         self.assertEqual(plugin["name"], "stop-the-train")
-        self.assertEqual(plugin["version"], "0.2.0")
+        self.assertEqual(plugin["version"], "0.2.1")
         self.assertEqual(plugin["license"], "MIT")
         self.assertEqual(plugin["repository"], "https://github.com/robfold/stop-the-train")
         market = json.loads(read(MARKETPLACE))

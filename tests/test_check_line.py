@@ -280,5 +280,88 @@ class TeamChecksTest(unittest.TestCase):
         self.assertIn("--now needs an ISO 8601 time", out)
 
 
+
+class WakeTest(unittest.TestCase):
+    """The patrol's cheap check: wake the owner only when there is something to do."""
+
+    NOW = "2026-03-03T16:00:00Z"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = Path(self.tmp.name) / "state.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def wake(self, line, rows, now=NOW):
+        folder = Path(self.tmp.name)
+        (folder / "line.json").write_text(json.dumps(line), encoding="utf-8")
+        (folder / "log.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(CHECKER), str(folder / "line.json"), str(folder / "log.jsonl"),
+             "--now", now, "--wake", str(self.state)],
+            capture_output=True, text=True,
+        )
+        return result.returncode, result.stdout
+
+    def test_first_check_wakes_and_saves_a_snapshot(self):
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS)
+        self.assertEqual(code, 3, out)
+        self.assertIn("WAKE: first patrol", out)
+        self.assertTrue(self.state.exists())
+
+    def test_nothing_changed_stays_quiet(self):
+        self.wake(TEAM_LINE, TEAM_ROWS)
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS)
+        self.assertEqual((code, out), (0, ""))
+
+    def test_new_decision_wakes(self):
+        self.wake(TEAM_LINE, TEAM_ROWS[:3])
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS)
+        self.assertEqual(code, 3, out)
+        self.assertIn("WAKE: gate G3: new decision (go-with-conditions)", out)
+
+    def test_new_block_and_changed_needs_wake(self):
+        line = copy.deepcopy(TEAM_LINE)
+        stage(line, "publish").update(state="working")
+        self.wake(line, TEAM_ROWS)
+        stage(line, "publish").update(state="blocked", needs="the editor's sign-off date")
+        code, out = self.wake(line, TEAM_ROWS)
+        self.assertEqual(code, 3, out)
+        self.assertIn("WAKE: stage publish: blocked", out)
+        stage(line, "publish")["needs"] = "a second reviewer"
+        code, out = self.wake(line, TEAM_ROWS)
+        self.assertIn("WAKE: stage publish: needs changed", out)
+
+    def test_creeping_forecast_wakes_once(self):
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS)
+        self.assertIn("creeping forecast", out)
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS)
+        self.assertNotIn("creeping forecast", out)
+
+    def test_overdue_work_wakes_every_check(self):
+        self.wake(TEAM_LINE, TEAM_ROWS, "2026-03-05T09:00:00Z")
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS, "2026-03-05T09:00:00Z")
+        self.assertEqual(code, 3, out)
+        self.assertIn("WAKE: gate G4: past its eta", out)
+        code, out = self.wake(TEAM_LINE, TEAM_ROWS[:2], "2026-03-02T15:30:00Z")
+        self.assertIn("hold past its recheck", out)
+
+    def test_broken_ledger_is_a_problem_not_quiet(self):
+        line = copy.deepcopy(TEAM_LINE)
+        stage(line, "merge").pop("needs")
+        code, out = self.wake(line, TEAM_ROWS)
+        self.assertEqual(code, 1, out)
+        self.assertIn("PROBLEM:", out)
+
+    def test_wake_needs_a_state_path(self):
+        result = subprocess.run(
+            [sys.executable, str(CHECKER), str(SKILL_DIR / "assets" / "team-line.example.json"), "--wake"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--wake needs a state file path", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

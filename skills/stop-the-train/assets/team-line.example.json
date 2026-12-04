@@ -2,7 +2,7 @@
   "work": "Write and publish a three-chapter setup guide for the command-line tool, one chapter per writer",
   "size": "full",
   "owner": "agent:lead",
-  "patrol": "every 30 minutes while any gate is open",
+  "patrol": "scheduler runs check_line.py --wake every 10 minutes while any gate is open; the owner is woken only on a nonzero exit",
   "reports_to": "agent:program-lead",
   "stages": [
     {

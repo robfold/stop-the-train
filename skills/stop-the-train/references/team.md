@@ -2,7 +2,7 @@
 
 Use this when several agents share one line, or when the line lives longer than one session. The steps in [SKILL.md](../SKILL.md) still hold. This page adds who does what, where the line is written down, and what keeps it moving after a turn ends.
 
-Agents that work in turns forget. A stage starts, the turn ends, and nothing brings the work back. Nobody notices a Hold whose recheck has passed, because nobody is looking. Team mode fixes this with two things: a **ledger** that holds the line in files, and a **patrol** that reads the ledger on a schedule.
+Agents that work in turns forget. A stage starts, the turn ends, and nothing brings the work back. Nobody notices a Hold whose recheck has passed, because nobody is looking. Team mode fixes this with two things: a **ledger** that holds the line in files, and a **patrol**: a cheap script that reads the ledger on a schedule and wakes the owner only when there is something to do.
 
 ## Size
 
@@ -43,12 +43,30 @@ Each stage may carry four fields, kept current by its doer:
 
 ## Patrol
 
-A scheduler (cron, a job runner, or a timed wake-up in the agent harness) wakes the ledger owner at a fixed interval, for example every 30 or 60 minutes while the line is moving. `patrol` on the line records the interval. On each wake the owner:
+The patrol is a cheap check first and a wake second. A scheduler (cron, a job runner, or a timed hook in the agent harness) runs the checker in wake mode against the ledger. That run is a script, not an agent turn, so it costs almost nothing when the line has not moved:
 
-1. Runs [check_line.py](../scripts/check_line.py) on the ledger. PROBLEM lines are fixed first.
+```
+python3 check_line.py line.json transitions.jsonl --wake patrol-state.json
+```
+
+It compares the ledger with the snapshot it saved last time and exits 0 when there is nothing to do. It prints one `WAKE` line per reason and exits 3 when there is:
+
+- a Hold past its recheck, or an open gate past its eta, on every check until a new row or forecast clears it;
+- a forecast that starts creeping or creeps further, once;
+- a new decision in the log;
+- a stage that became `blocked`, or whose `needs` changed.
+
+Exit 1 (a PROBLEM in the ledger) also wakes. Wake the ledger owner only on a nonzero exit, and hand it the `WAKE` lines as the reason. `patrol` on the line records how the check runs.
+
+Waking the owner on a fixed interval is a fallback for a harness that cannot run a script. It is not the default: a timed wake costs a full agent turn for every owner on every tick, whether or not anything moved, and every owner on the same clock wakes in the same minute.
+
+On each wake the owner:
+
+1. Reads the `WAKE` lines, then runs [check_line.py](../scripts/check_line.py) without `--wake` for the whole line. PROBLEM lines are fixed first.
 2. Clears every `hold past its recheck` warning: it runs the gate again, or appends a new Hold that names a new wait and a new recheck.
 3. Clears every `past its eta` warning: it asks the doer for the thing itself, not a status, and appends a new forecast. A forecast that keeps moving later is the creeping forecast in [decisions.md](decisions.md).
-4. Sends one line up: the line, the next gate, what is left before it, and its forecast.
+4. Answers every new block: it supplies what `needs` names, or sends the request to whoever does.
+5. Sends one line up: the line, the next gate, what is left before it, and its forecast.
 
 Then the turn ends. The patrol reads, nudges, and reports. It does not do stages or judge gates.
 

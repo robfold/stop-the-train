@@ -5,12 +5,21 @@ append-only decision log in TRANSITIONS.jsonl.
     python3 check_line.py LINE.json                 # cards only, before work starts
     python3 check_line.py LINE.json TRANSITIONS.jsonl
     python3 check_line.py LINE.json TRANSITIONS.jsonl --now 2026-03-02T12:00:00Z
+    python3 check_line.py LINE.json TRANSITIONS.jsonl --wake STATE.json
 
 Prints one PROBLEM line per broken rule and exits 1, or prints OK and the
 state of every gate and exits 0. WARN lines (a Hold past its recheck, a gate
 past its forecast, a forecast that keeps moving later) are for the patrol and
 do not change the exit code. --now sets the time the warnings compare with;
-it defaults to the current time. Standard library only.
+it defaults to the current time.
+
+--wake STATE.json is the patrol's cheap check, meant for a scheduler. It
+compares the ledger with the snapshot it saved in STATE.json last time, saves
+a new one, and prints one WAKE line per reason the owner has something to do:
+a warning, a new decision, or a stage that became blocked or whose needs
+changed. A creeping forecast wakes once, when it appears or grows; overdue
+work wakes on every check until a new row or forecast clears it. It exits 3 when there is a reason, 0 when there is none, and 1 on a
+PROBLEM. Wake the owner only on a nonzero exit. Standard library only.
 """
 from datetime import datetime, timezone
 import json
@@ -233,9 +242,68 @@ def eta_note(gate, row):
             f" ({len(made)} forecast{'s' if len(made) > 1 else ''}), decided {decided.isoformat()} ({late:+.1f} h)")
 
 
+def snapshot(line, rows):
+    gates = {}
+    for row in rows:
+        gid = str(row.get("gate"))
+        count, _ = gates.get(gid, (0, None))
+        gates[gid] = (count + 1, row.get("decision"))
+    blocked = {
+        str(s.get("id")): s.get("needs")
+        for s in line.get("stages") or []
+        if s.get("state") == "blocked"
+    }
+    return {"gates": {g: list(v) for g, v in gates.items()}, "blocked": blocked}
+
+
+def wake_reasons(before, after, notes):
+    # Overdue work (a hold past its recheck, a gate past its eta) wakes the owner on
+    # every check until a new row or forecast clears it. A creeping forecast is a
+    # standing pattern, so it wakes only when it first appears or grows.
+    earlier = set((before or {}).get("warnings") or [])
+    reasons = [n for n in notes if "creeping forecast" not in n or n not in earlier]
+    if before is None:
+        return reasons + ["first patrol: no earlier snapshot"]
+    seen = before.get("gates") or {}
+    for gid, (count, decision) in sorted(after["gates"].items()):
+        if (seen.get(gid) or [0])[0] < count:
+            reasons.append(f"gate {gid}: new decision ({decision})")
+    was = before.get("blocked") or {}
+    for sid, needs in sorted(after["blocked"].items()):
+        if sid not in was:
+            reasons.append(f"stage {sid}: blocked; needs {needs}")
+        elif was[sid] != needs:
+            reasons.append(f"stage {sid}: needs changed to {needs}")
+    return reasons
+
+
+def patrol(state_path, line, rows, notes):
+    try:
+        with open(state_path, encoding="utf-8") as handle:
+            before = json.load(handle)
+    except FileNotFoundError:
+        before = None
+    after = snapshot(line, rows)
+    after["warnings"] = notes
+    reasons = wake_reasons(before, after, notes)
+    with open(state_path, "w", encoding="utf-8") as handle:
+        json.dump(after, handle, sort_keys=True)
+    for reason in reasons:
+        print(f"WAKE: {reason}")
+    return 3 if reasons else 0
+
+
 def main(argv):
     args = list(argv[1:])
     now = datetime.now(timezone.utc)
+    state_path = None
+    if "--wake" in args:
+        at = args.index("--wake")
+        state_path = args[at + 1] if at + 1 < len(args) else None
+        del args[at:at + 2]
+        if not state_path:
+            print("--wake needs a state file path")
+            return 2
     if "--now" in args:
         at = args.index("--now")
         now = parse_time(args[at + 1]) if at + 1 < len(args) else None
@@ -264,6 +332,8 @@ def main(argv):
         for note in notes:
             print(f"WARN: {note}")
         return 1
+    if state_path:
+        return patrol(state_path, line, rows, notes)
     print(f"OK: {len(line.get('gates') or [])} gates, {len(rows)} decisions")
     for gate in line.get("gates") or []:
         row = latest.get(gate["id"])

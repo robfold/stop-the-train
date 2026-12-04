@@ -85,7 +85,7 @@ When two or more agents share a line, or the line outlives one session, run it a
 
 - **Three roles.** A leader splits the work, writes the cards, and merges. Each worker does one stage and gets its context only through the deliverables the gate in front of it passed. A judge is never the doer.
 - **A ledger first.** The team's folder holds `line.json` and `transitions.jsonl`. A new team writes them before any stage is handed out; a team that forms mid-work writes them on the spot.
-- **A patrol.** A scheduler wakes the ledger owner at a fixed interval. The owner runs the checker, clears holds past their recheck, and sends one line up. Agents that work in turns stop forgetting the line when the turn ends.
+- **A patrol that wakes only when there is work.** A scheduler runs the checker's cheap `--wake` check against the ledger. It wakes the ledger owner only when something needs them: an overdue Hold or forecast, a new decision, a new block. The owner clears it and sends one line up. Agents that work in turns stop forgetting the line when the turn ends, and nobody is woken for nothing. A fixed-interval wake is a fallback, not the default.
 - **Stage status and forecasts.** Each stage carries `outcome`, `output`, `state`, and `needs`. Each gate keeps its forecasts in `eta`, and the checker compares them with when the decision came.
 - **Teams of teams.** The leader above reads a sub-team's ledger and does not judge its gates. Past nine workers under one leader, split off a sub-team.
 
@@ -95,6 +95,12 @@ The checker prints `WARN` lines for the patrol: a Hold past its recheck, a gate 
 python3 skills/stop-the-train/scripts/check_line.py \
   skills/stop-the-train/assets/team-line.example.json \
   skills/stop-the-train/assets/team-transitions.example.jsonl --now 2026-03-03T16:00:00Z
+```
+
+For the scheduler, `--wake STATE.json` compares the ledger with the last snapshot and exits 3 with `WAKE` lines when the owner has something to do, 0 when not:
+
+```
+python3 skills/stop-the-train/scripts/check_line.py line.json transitions.jsonl --wake patrol-state.json || wake-the-owner
 ```
 
 ## Testing
